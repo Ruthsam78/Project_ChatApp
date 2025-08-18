@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Create Account</title>
+  <link rel="stylesheet" href="index.css"/>
+</head>
+<body>
+  <div class="login-container">
+    <form id="signupForm" class="login-form">
+      <h2>Create Account</h2>
+
+      <div id="successMsg" style="display:none; color:green;">
+        <p>Account created successfully!</p>
+        <p>Redirecting to chat...</p>
+      </div>
+
+      <div id="formFields">
+        <input type="text" id="name" name="name" placeholder="Full Name" required />
+        <input type="email" id="email" name="email" placeholder="Email Address" required />
+        <input type="password" id="password" name="password" placeholder="Password" required minlength="6"/>
+        <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Confirm Password" required />
+        <button type="submit" id="signupBtn">Sign Up</button>
+
+        <p id="errorMsg" style="display:none; color:red;"></p>
+
+        <p class="signup-text">
+          Already have an account? <a href="/index.html">Login</a>
+        </p>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:8500/api";
+    const form = document.getElementById("signupForm");
+    const nameInput = document.getElementById("name");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const confirmPasswordInput = document.getElementById("confirmPassword");
+    const errorMsg = document.getElementById("errorMsg");
+    const signupBtn = document.getElementById("signupBtn");
+    const successMsg = document.getElementById("successMsg");
+    const formFields = document.getElementById("formFields");
+
+    // Redirect if already logged in
+    const existingToken = localStorage.getItem("authToken");
+    if (existingToken) {
+      window.location.href = "/chat.html";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const confirmPassword = confirmPasswordInput.value;
+
+      // Validation
+      if (!name) return showError("Name is required");
+      if (!/^\S+@\S+\.\S+$/.test(email)) return showError("Please enter a valid email");
+      if (password.length < 6) return showError("Password must be at least 6 characters");
+      if (password !== confirmPassword) return showError("Passwords do not match");
+
+      errorMsg.style.display = "none";
+      signupBtn.disabled = true;
+      signupBtn.textContent = "Creating...";
+
+      try {
+        // -------------------- SIGNUP --------------------
+        const response = await fetch(`${API_URL}/signup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password }),
+        });
+
+        let data;
+        try { data = await response.json(); } 
+        catch { data = { message: "Server returned invalid response" }; }
+
+        if (!response.ok) throw new Error(data.message || "Signup failed");
+
+        // -------------------- AUTO-LOGIN --------------------
+        localStorage.setItem("authToken", data.token);
+        localStorage.setItem("userId", data.user.userId);
+        localStorage.setItem("userName", data.user.name);
+
+        // Optional: verify token
+        const verifyRes = await fetch(`${API_URL}/verify-token`, {
+          headers: { Authorization: "Bearer " + data.token }
+        });
+        if (!verifyRes.ok) throw new Error("Token verification failed");
+
+        // Show success and redirect
+        formFields.style.display = "none";
+        successMsg.style.display = "block";
+
+        setTimeout(() => {
+          window.location.href = "/chat.html"; // go to chat page
+        }, 1500);
+
+      } catch (err) {
+        showError(err.message || "An error occurred during signup");
+      } finally {
+        signupBtn.disabled = false;
+        signupBtn.textContent = "Sign Up";
+      }
+    });
+
+    function showError(message) {
+      errorMsg.textContent = message;
+      errorMsg.style.display = "block";
+    }
+  </script>
+</body>
+</html>
